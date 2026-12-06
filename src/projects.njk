@@ -1,0 +1,36 @@
+---
+layout: base.njk
+title: Projects
+---
+<section>
+  <h2>Projects</h2>
+  <p>Selected systems, networking, and software engineering projects.</p>
+
+  <div class="projects-grid">
+    {% for project in projects %}
+      <article class="portfolio-card">
+        <h3><a href="/projects/{{ project.slug }}/">{{ project.title }}</a></h3>
+        <p>{{ project.summary }}</p>
+        <p><strong>Stack:</strong> {{ project.stack | join(", ") }}</p>
+        <p><a href="/projects/{{ project.slug }}/">Read details →</a></p>
+      </article>
+    {% endfor %}
+  </div>
+</section>
+
+<section aria-labelledby="github-status-heading">
+  <h2 id="github-status-heading">Live GitHub Activity</h2>
+  <p>Check my current GitHub profile stats and recent activity.</p>
+
+  <button type="button" id="toggle-compact" hidden>Compact view</button>
+
+  <github-profile-panel>
+    <p>
+      Live GitHub stats require JavaScript.
+      <a href="https://github.com/c2lugo">View my GitHub profile directly</a>.
+    </p>
+  </github-profile-panel>
+</section>
+
+<link rel="stylesheet" href="/github-panel.css">
+<script src="/github-panel.js" defer></script>

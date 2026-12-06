@@ -1,0 +1,42 @@
+[
+  {
+    "slug": "ipv4-router",
+    "title": "Software IPv4 Router",
+    "summary": "RFC-compliant IPv4 router in C with longest-prefix-match routing, ARP caching, and ICMP error handling.",
+    "topic": "networking",
+    "stack": ["C", "POSIX Sockets", "Networking"],
+    "repo": "https://github.com/c2lugo",
+    "details": [
+      "Implemented longest-prefix-match (LPM) forwarding table lookups using a binary trie.",
+      "Built an ARP cache with request/reply handling, queuing for unresolved packets, and timeout eviction.",
+      "Generated standard ICMP error responses including Destination Unreachable and Time Exceeded."
+    ]
+  },
+  {
+    "slug": "nachos-os",
+    "title": "Nachos OS Kernel",
+    "summary": "Demand-paged virtual memory, system calls, and thread synchronization primitives in Java.",
+    "topic": "systems",
+    "stack": ["Java", "Operating Systems", "Concurrency"],
+    "repo": "https://github.com/c2lugo",
+    "details": [
+      "Implemented kernel synchronization primitives including Alarm, KThread.join, Condition2, and Rendezvous.",
+      "Added user-level process support and file system syscalls with safe kernel-user memory translation.",
+      "Built demand-paged virtual memory with a clock page-replacement algorithm and swap file management."
+    ]
+  },
+  {
+    "slug": "web-analytics-platform",
+    "title": "Web Analytics & Monitoring Platform",
+    "summary": "Self-hosted analytics collector and dashboard deployed on a Linux VPS with Apache, PHP/MySQL, and CGI backends in C, Go, and Rust.",
+    "topic": "web",
+    "stack": ["C", "Go", "Rust", "PHP", "MySQL", "Apache"],
+    "repo": "https://github.com/c2lugo",
+    "details": [
+      "Deployed a custom event collector and reporting dashboard on a DigitalOcean Linux VPS with ModSecurity.",
+      "Implemented framework-free CGI endpoints in C, Go, and Rust to compare low-level request handling.",
+      "Built interactive traffic and performance visualizations backed by MySQL and Chart.js."
+    ]
+  }
+
+]
