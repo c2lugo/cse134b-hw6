@@ -5,6 +5,7 @@
 
 ## Build and Preview Instructions
 
+- Built and tested with Node.js v22.19.0 (Node 22.19.0).
 - **Tested Node Version:** `v22.19.0`
 - **Generated Output Folder:** `_site`
 
