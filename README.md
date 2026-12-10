@@ -1,59 +1,72 @@
-# Carlos Lugo: CSE 134B Portfolio (HW5)
+# Carlos Lugo — Portfolio (CSE 134B HW6)
 
-Live site: https://glittering-chimera-6cf2f6.netlify.app/
+- **Repository:** https://github.com/c2lugo/cse134b-hw6
+- **Deployed Site:** https://c2lugo.netlify.app/
 
-The `<fact-panel>` component is on the **Experiments** page:
-https://glittering-chimera-6cf2f6.netlify.app/experiments.html
+## Build and Preview Instructions
 
-| File | Purpose |
-|---|---|
-| `fact-panel.js` | Component class, API request, and page code for the compact toggle and saved preference |
-| `fact-panel.css` | Component styles, which read `--fp-*` custom properties with Catppuccin Mocha fallbacks |
-| `portfolio.css` | Sets the `--fp-*` properties from the site theme variables, so the panel follows dark/light |
-| `experiments.html` | Hosts the component, the outside "Toggle compact" button, and the `<noscript>` fallback |
+- **Tested Node Version:** `v22.19.0`
+- **Generated Output Folder:** `_site`
 
-**API:** [Useless Facts](https://uselessfacts.jsph.pl/), random fact endpoint
-(`/api/v2/facts/random?language=en`).
+```bash
+npm install
+npm run build
+npm start
+```
 
-### Design note
+- `npm run build` runs Eleventy (`eleventy`) and writes the static site to `_site/`.
+- `npm start` runs Eleventy's local dev/preview server (`eleventy --serve`) at `http://localhost:8080/`.
 
-**What the visitor wants:** a quick random fact, with the option to
-hide the extra detail line.
+## Rebuild Checks
 
-**Tracing one action, pressing "New fact":**
+- **Part 1 (Shared Layout):** `src/_includes/base.njk` and `src/_includes/footer.njk` define the shared `<head>`, `<header>`/`<nav>`, theme toggle, and `<footer>`. Editing either file and running `npm run build` updates all pages that use `layout: base.njk`:
+  - https://c2lugo.netlify.app/
+  - https://c2lugo.netlify.app/projects/
+  - https://c2lugo.netlify.app/resume/
+  - https://c2lugo.netlify.app/contact/
+- **Part 2 (Structured Collection):** `src/_data/projects.json` is the single source of truth for both the collection index (`src/projects.njk`) and individual detail pages (`src/project-detail.njk`). Adding the third entry (`web-analytics-platform`) to `projects.json` and rebuilding automatically updated the index and generated its detail page:
+  - Index: https://c2lugo.netlify.app/projects/
+  - New detail page: https://c2lugo.netlify.app/projects/web-analytics-platform/
+- **Part 3 (Web Component):** `<github-profile-panel>` (`src/github-panel.js`, `src/github-panel.css`) is integrated on https://c2lugo.netlify.app/projects/. It fetches live GitHub profile data, supports a keyboard-accessible `Compact view / Show details` toggle persisted in `localStorage`, handles network/HTTP errors with retry, and degrades to a static GitHub link when JavaScript is disabled.
 
-1. The click listener on the component's internal button calls `loadFact()`.
-2. `loadFact()` disables the button and sets the `role="status"` line to "Loading a fact...".
-3. `fetch()` sends a GET request to the Useless Facts API with `cache: "no-store"`, so every
-   request goes to the network and doesn't reuse a cached fact.
-4. The code checks `response.ok`, parses the JSON, and checks that `text` is a non-empty string.
-   `source` is shown only if it is a string.
-5. On success, the fact and "Source: …" are written into the panel with `textContent`, so remote
-   text is never parsed as HTML. The status reads "Fact N loaded."
-6. A `finally` block re-enables the button after either outcome.
 
-**What the visitor sees:**
-- **While waiting:** "Loading a fact..." and a disabled button.
-- **On success:** the new fact and its source, with "Fact N loaded."
-- **On failure** (offline, HTTP error, invalid JSON, or missing fields): the previous content stays,
-  and the status says "Couldn't load a fact. Check your connection and press New fact to try again."
-  Pressing the button again retries without reloading the page.
+---
 
-**Compact mode:** the "Toggle compact" button outside the component toggles the observed `compact`
-attribute. `attributeChangedCallback` hides or shows the source line, and `aria-pressed` reflects the
-state. The choice is saved in localStorage under `hw5-fact-panel-mode` and restored on load through the
-same code path. Unexpected saved values fall back to expanded. Storage reads and writes are wrapped in
-try/catch, so the toggle still works for the current page if storage is unavailable.
+## Portfolio Walkthrough
 
-**Theming:** `portfolio.css` maps the site's theme variables (`--surface-color`, `--text-main-color`,
-etc.) to the component's `--fp-*` properties, so the panel switches between Catppuccin Mocha and
-Latte with the rest of the site.
+### 1. Visitor Task and Design Decisions
+- **Audience & Task:** This website is built for tech recruiters and hiring managers evaluating my resume and skills. A primary task is looking at my technical projects and checking my current GitHub activity.
+- **Visitor Flow:** Starting at `https://c2lugo.netlify.app/`, a visitor clicks **Projects** in the top navigation bar to reach `https://c2lugo.netlify.app/projects/`. From there, they can open any project detail page (such as `https://c2lugo.netlify.app/projects/ipv4-router/`), use the **Compact view / Show details** button to adjust the live GitHub panel, or click **Refresh stats** and **Open GitHub Profile**.
+- **Web Component Placement & Value:** `<github-profile-panel>` is placed on `/projects/` right below the project cards because that is where a anyone evaluating my code naturally looks for proof of active GitHub work without leaving the page.
+- **Source Files:**
+  - Shared layout: `src/_includes/base.njk` and `src/_includes/footer.njk`
+  - Page content & collection: `src/index.njk`, `src/projects.njk`, `src/project-detail.njk`, `src/resume.njk`, `src/contact.njk`, and `src/_data/projects.json`
+  - Web Component: `src/github-panel.js` and `src/github-panel.css`
+- **Build Time vs. Browser Runtime:** At **build time**, Eleventy reads `src/_data/projects.json` and the `.njk` templates, injects the shared layout, copies static assets (`portfolio.css`, `theme.js`, `form.js`, `github-panel.js`, `github-panel.css`), and outputs static HTML files into `_site/`. At **runtime in the browser**, `theme.js` reads `localStorage` to apply the theme, and `github-panel.js` registers `<github-profile-panel>`, replaces the static fallback markup via `connectedCallback()`, restores the saved compact/expanded mode from `localStorage`, and executes a `fetch()` request to `https://api.github.com/users/c2lugo`.
 
-**Without JavaScript:** the rest of the portfolio works normally, the toggle buttons stay hidden,
-and a `<noscript>` message says "Enable JavaScript to load live data for this widget."
+### 2. Testing and Failure Recovery
+- **Normal Use:** On `https://c2lugo.netlify.app/projects/`, `<github-profile-panel>` initially displays `Loading live GitHub stats...` in its `role="status"` region while disabling the `Refresh stats` button. Once the API responds, it renders my handle, public repo count, contributions graph, follower count, and profile details using `textContent`, updates the status to `Live GitHub stats loaded.`, and re-enables the button in the `finally` block.
+- **Blocked Request & Retry:** Using Chrome DevTools Network tab to block `https://api.github.com/users/c2lugo` and clicking `Refresh stats`, `fetch()` rejects, the `catch` block in `src/github-panel.js` (`loadProfile()`) displays `"Couldn't load live GitHub stats. Check your connection and press Refresh stats to try again."`, and `finally` re-enables the button. After unblocking the URL and clicking `Refresh stats`, the component fetches and renders live data without a page reload.
+- **JavaScript Disabled:** With JavaScript disabled in DevTools, all static HTML pages, navigation links, project cards, and detail pages (`/projects/ipv4-router/`, etc.) remain fully readable and navigable. On `/projects/`, the `#toggle-compact` button stays `hidden` (so visitors do not see a broken control), and the static fallback inside `<github-profile-panel>` in `src/projects.njk` displays a message with a working `<a href="https://github.com/c2lugo">View my GitHub profile directly</a>` link.
 
-## HW5: Static site generator exercise
+### 3. Technical Explanation — Option B: Fetch and Error Handling
+`fetch()` only rejects its Promise on **network-level failures** (such as being offline, DNS errors, or blocked requests). An HTTP `404` or `500` is still a completed HTTP response from the server, so `fetch()` resolves normally with `response.ok` set to `false`—it does not jump to `catch`.
 
-- Folder: [`ssg-exercise/`](ssg-exercise/)
-- Pages to preview: **Home** (`/`) and **Projects** (`/projects.html`)
-- Install, build and preview commands: [`ssg-exercise/README.md`](ssg-exercise/README.md)
+In `src/github-panel.js` inside `loadProfile()`, I explicitly check `if (!response.ok)` right after `await fetch(...)` and throw `new Error(\`HTTP status ${response.status}\`)`. Throwing that error transfers control to the `catch` block, which logs the error and updates `this.statusEl.textContent` with a clear retry message while the `finally` block re-enables the `Refresh stats` button.
+
+### 4. Respond to a Changed Requirement — Option A: The API Is Frequently Unavailable
+- **Design Decision & Technical Approach:** To keep `/projects/` useful during GitHub API outages or rate limits, I would add a stale-while-revalidate cache in `src/github-panel.js` using `localStorage`. Whenever `loadProfile()` succeeds, it would store the validated JSON payload alongside a `fetchedAt` timestamp under a key like `hw6-github-profile-cache`. If a subsequent `fetch()` fails (or returns `!response.ok`), the `catch` block would check for a valid cached entry: if present, it would render the cached stats and display a clear status message such as `"Showing cached stats from [date] — live refresh failed. Press Refresh stats to retry."` If no cache exists, it would show the existing error message and direct GitHub link.
+- **Tradeoff:** Visitors may briefly see slightly outdated repo or follower counts during an outage, and `localStorage` adds a small amount of state-validation complexity (handling corrupted JSON or blocked storage).
+- **How to Test:** Load `/projects/` once with a working connection to populate `localStorage`, block `https://api.github.com/users/c2lugo` in DevTools Network tab, reload the page, and verify that cached stats appear with the "cached / live refresh failed" notice and that clicking `Refresh stats` after unblocking updates the timestamp to live data.
+
+### 5. AI Code Review
+### 5. AI Code Review (Maintainability)
+- **Excerpt Reviewed:** `src/_includes/base.njk`
+- **Tool & Prompt:** Used Gemini with the HW6 maintainability review prompt to evaluate the shared Nunjucks layout.
+
+![AI maintainability review of base.njk](images/image1.png) 
+![AI maintainability review of base.njk](images/image2.png) 
+![AI maintainability review of base.njk](images/image2.png) 
+
+
+- **Evaluation:** I would reject this suggestion for now and revisit it only if the site grows. Moving the navigation into `src/_data/navigation.json` with an explicit `matchPrefix` flag is a solid pattern for a larger site or if `footer.njk` duplicated the same links, but right now this portfolio only has four top-level links in one shared layout (`base.njk`). Keeping them directly in `base.njk` avoids an extra data file and loop indirection, making the template easier to read and edit at a glance.

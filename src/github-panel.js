@@ -1,4 +1,5 @@
-const API_URL = "https://api.github.com/users/c2lugo";
+const PROFILE_API_URL = "https://api.github.com/users/c2lugo";
+const CONTRIB_API_URL = "https://github-contributions-api.jogruber.de/v4/c2lugo?y=last";
 
 class GitHubProfilePanel extends HTMLElement {
     static observedAttributes = ["compact"];
@@ -6,6 +7,7 @@ class GitHubProfilePanel extends HTMLElement {
     connectedCallback() {
         if (this.rendered) return;
         this.rendered = true;
+        this.contributions = [];
 
         const heading = document.createElement("h3");
         heading.textContent = "$ gh status — c2lugo";
@@ -15,6 +17,15 @@ class GitHubProfilePanel extends HTMLElement {
 
         this.detailEl = document.createElement("p");
         this.detailEl.className = "detail";
+
+        this.graphWrap = document.createElement("div");
+        this.graphWrap.className = "contrib-wrap";
+
+        this.graphGrid = document.createElement("div");
+        this.graphGrid.className = "contrib-grid";
+        this.graphGrid.setAttribute("role", "img");
+        this.graphGrid.setAttribute("aria-label", "GitHub contribution graph");
+        this.graphWrap.appendChild(this.graphGrid);
 
         this.linkEl = document.createElement("a");
         this.linkEl.href = "https://github.com/c2lugo";
@@ -30,11 +41,11 @@ class GitHubProfilePanel extends HTMLElement {
         this.statusEl = document.createElement("p");
         this.statusEl.setAttribute("role", "status");
 
-        // Replaces the static no-JS fallback markup once JavaScript runs
         this.replaceChildren(
             heading,
             this.summaryEl,
             this.detailEl,
+            this.graphWrap,
             linkWrap,
             this.refreshBtn,
             this.statusEl
@@ -53,6 +64,61 @@ class GitHubProfilePanel extends HTMLElement {
     applyCompact() {
         if (!this.detailEl) return;
         this.detailEl.hidden = this.hasAttribute("compact");
+        if (this.contributions.length > 0) {
+            this.renderGraph();
+        }
+    }
+
+    renderGraph() {
+        const isCompact = this.hasAttribute("compact");
+        let days = isCompact ? this.contributions.slice(-119) : this.contributions;
+
+        // Trim leading days so the graph always starts cleanly on a Sunday
+        const firstSunday = days.findIndex(
+            (d) => typeof d.date === "string" && new Date(`${d.date}T00:00:00`).getDay() === 0
+        );
+        if (firstSunday > 0) {
+            days = days.slice(firstSunday);
+        }
+
+        const fragment = document.createDocumentFragment();
+        for (const day of days) {
+            const cell = document.createElement("span");
+            const level = Math.min(4, Math.max(0, Number(day.level) || 0));
+            const count = Number(day.count) || 0;
+            const label = `${count} ${count === 1 ? "contribution" : "contributions"} on ${day.date}`;
+
+            cell.className = "contrib-cell";
+            cell.dataset.level = String(level);
+            cell.title = label;
+            fragment.appendChild(cell);
+        }
+
+        this.graphGrid.replaceChildren(fragment);
+
+        // Update or create the footer legend once
+        if (!this.graphMeta) {
+            this.graphMeta = document.createElement("div");
+            this.graphMeta.className = "contrib-meta";
+
+            this.rangeLabel = document.createElement("span");
+            const legend = document.createElement("span");
+            legend.className = "contrib-legend";
+            legend.append("Less ");
+            for (let lvl = 0; lvl <= 4; lvl++) {
+                const swatch = document.createElement("span");
+                swatch.className = "contrib-cell";
+                swatch.dataset.level = String(lvl);
+                swatch.setAttribute("aria-hidden", "true");
+                legend.appendChild(swatch);
+            }
+            legend.append(" More");
+
+            this.graphMeta.append(this.rangeLabel, legend);
+            this.graphWrap.appendChild(this.graphMeta);
+        }
+
+        this.rangeLabel.textContent = isCompact ? "Last ~16 weeks" : "Last 12 months";
     }
 
     async loadProfile() {
@@ -60,21 +126,37 @@ class GitHubProfilePanel extends HTMLElement {
         this.statusEl.textContent = "Loading live GitHub stats...";
 
         try {
-            const response = await fetch(API_URL, { cache: "no-store" });
+            const [profileRes, contribRes] = await Promise.all([
+                fetch(PROFILE_API_URL, { cache: "no-store" }),
+                fetch(CONTRIB_API_URL),
+            ]);
 
-            // fetch() does not reject on HTTP 404/403/500 — check response.ok manually
-            if (!response.ok) {
-                throw new Error(`HTTP status ${response.status}`);
+            if (!profileRes.ok) {
+                throw new Error(`Profile HTTP status ${profileRes.status}`);
+            }
+            if (!contribRes.ok) {
+                throw new Error(`Contributions HTTP status ${contribRes.status}`);
             }
 
-            const data = await response.json();
+            const [profileData, contribData] = await Promise.all([
+                profileRes.json(),
+                contribRes.json(),
+            ]);
 
-            if (typeof data?.login !== "string" || typeof data?.public_repos !== "number") {
-                throw new Error("Unexpected GitHub API response format.");
+            if (typeof profileData?.login !== "string" || typeof profileData?.public_repos !== "number") {
+                throw new Error("Unexpected GitHub profile response format.");
+            }
+            if (!Array.isArray(contribData?.contributions)) {
+                throw new Error("Unexpected GitHub contributions response format.");
             }
 
-            const updated = data.updated_at
-                ? new Date(data.updated_at).toLocaleDateString("en-US", {
+            const totalContribs =
+                typeof contribData.total?.lastYear === "number"
+                    ? contribData.total.lastYear
+                    : contribData.contributions.reduce((sum, d) => sum + (Number(d.count) || 0), 0);
+
+            const updated = profileData.updated_at
+                ? new Date(profileData.updated_at).toLocaleDateString("en-US", {
                       year: "numeric",
                       month: "short",
                       day: "numeric",
@@ -82,21 +164,27 @@ class GitHubProfilePanel extends HTMLElement {
                 : "Unknown";
 
             const details = [];
-            if (typeof data.bio === "string" && data.bio.trim()) {
-                details.push(data.bio.trim());
+            if (typeof profileData.bio === "string" && profileData.bio.trim()) {
+                details.push(profileData.bio.trim());
             }
-            if (typeof data.location === "string" && data.location.trim()) {
-                details.push(`Location: ${data.location.trim()}`);
+            if (typeof profileData.location === "string" && profileData.location.trim()) {
+                details.push(`Location: ${profileData.location.trim()}`);
             }
             details.push(`Last profile activity: ${updated}`);
 
-            // Use textContent so remote API strings are never parsed as HTML
-            this.summaryEl.textContent = `@${data.login} · ${data.public_repos} public repos · ${data.followers ?? 0} followers`;
+            this.summaryEl.textContent = `@${profileData.login} · ${totalContribs} contributions (last year) · ${profileData.public_repos} public repos`;
             this.detailEl.textContent = details.join(" · ");
 
-            if (typeof data.html_url === "string" && data.html_url.startsWith("https://github.com/")) {
-                this.linkEl.href = data.html_url;
+            if (typeof profileData.html_url === "string" && profileData.html_url.startsWith("https://github.com/")) {
+                this.linkEl.href = profileData.html_url;
             }
+
+            this.contributions = contribData.contributions;
+            this.graphGrid.setAttribute(
+                "aria-label",
+                `${totalContribs} GitHub contributions in the last year`
+            );
+            this.renderGraph();
 
             this.statusEl.textContent = "Live GitHub stats loaded.";
         } catch (error) {
